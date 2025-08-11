@@ -1,0 +1,66 @@
+version: '3.8'
+
+# Development version with hot reload and volume mounting
+services:
+  mongodb:
+    image: mongo:7
+    container_name: website-generator-db-dev
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data_dev:/data/db
+    networks:
+      - app-network
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    healthcheck:
+      test: test $$(mongosh --port 27017 --quiet --eval "try{rs.initiate({_id:'rs0',members:[{_id:0,host:'mongodb:27017'}]}); rs.status().ok}catch(e){rs.status().ok}") -eq 1
+      interval: 10s
+      start_period: 30s
+
+  backend:
+    image: node:18-slim
+    container_name: website-generator-api-dev
+    restart: unless-stopped
+    working_dir: /app
+    ports:
+      - "3001:3001"
+    environment:
+      DATABASE_URL: mongodb://mongodb:27017/website-generator?replicaSet=rs0
+      PORT: 3001
+      NODE_ENV: development
+      FRONTEND_URL: http://localhost:3000
+    depends_on:
+      - mongodb
+    volumes:
+      - ./apps/backend:/app
+      - /app/node_modules
+    networks:
+      - app-network
+    command: sh -c "apt-get update && apt-get install -y openssl ca-certificates curl && npm install -g pnpm && pnpm install && pnpm prisma generate && pnpm dev"
+
+  frontend:
+    image: node:18-alpine
+    container_name: website-generator-web-dev
+    restart: unless-stopped
+    working_dir: /app
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:3001
+      NODE_ENV: development
+    depends_on:
+      - backend
+    volumes:
+      - ./apps/frontend:/app
+    networks:
+      - app-network
+    command: sh -c "npm install -g pnpm && pnpm install && pnpm dev"
+
+volumes:
+  mongodb_data_dev:
+    driver: local
+
+networks:
+  app-network:
+    driver: bridge

@@ -1,0 +1,44 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model Website {
+  id          String    @id @map("_id") @default(cuid())
+  idea        String
+  title       String?
+  description String?
+  status      String    @default("GENERATING")
+  sections    Section[]
+  chats       Chat[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Section {
+  id        String   @id @map("_id") @default(cuid())
+  title     String
+  content   String
+  type      String
+  order     Int
+  version   Int      @default(1)
+  websiteId String
+  website   Website  @relation(fields: [websiteId], references: [id])
+  metadata  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Chat {
+  id        String   @id @map("_id") @default(cuid())
+  websiteId String
+  website   Website  @relation(fields: [websiteId], references: [id])
+  role      String
+  content   String
+  metadata  String?
+  createdAt DateTime @default(now())
+}
